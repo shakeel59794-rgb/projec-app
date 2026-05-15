@@ -1,13 +1,14 @@
+
 "use client";
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { BookingWizard } from '@/components/customer/BookingWizard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Calendar, Clock, MapPin, Plus, Loader2, Star, ShieldCheck } from 'lucide-react';
+import { Calendar, Clock, MapPin, Plus, Loader2, Star, ShieldCheck, Info } from 'lucide-react';
 import Image from 'next/image';
-import { useCollection, useFirestore, useUser } from '@/firebase';
+import { useCollection, useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
 import { Job } from '@/types';
 
@@ -15,7 +16,7 @@ export default function CustomerDashboard() {
   const { user } = useUser();
   const db = useFirestore();
 
-  const customerJobsQuery = useMemo(() => {
+  const customerJobsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(
       collection(db, 'jobs'),
@@ -26,8 +27,8 @@ export default function CustomerDashboard() {
 
   const { data: jobs, loading } = useCollection<Job>(customerJobsQuery);
 
-  const activeJobs = useMemo(() => (jobs || []).filter(j => j.status !== 'Completed' && j.status !== 'Cancelled'), [jobs]);
-  const completedJobs = useMemo(() => (jobs || []).filter(j => j.status === 'Completed'), [jobs]);
+  const activeJobs = (jobs || []).filter(j => j.status !== 'Completed' && j.status !== 'Cancelled');
+  const completedJobs = (jobs || []).filter(j => j.status === 'Completed');
 
   return (
     <div className="bg-background min-h-screen">
@@ -37,10 +38,12 @@ export default function CustomerDashboard() {
           <div className="lg:col-span-8 space-y-12">
             <div>
               <div className="flex items-center gap-3 mb-4">
-                <Badge variant="outline" className="rounded-full px-4 py-1 text-xs font-bold uppercase tracking-widest bg-white">Member Status: Gold</Badge>
+                <Badge variant="outline" className="rounded-full px-4 py-1 text-xs font-bold uppercase tracking-widest bg-white border-primary/20 text-primary">Member Status: Gold</Badge>
               </div>
               <h1 className="text-5xl font-black mb-4 tracking-tight">Welcome back{user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}!</h1>
-              <p className="text-xl text-muted-foreground">You have {activeJobs.length} active service requests.</p>
+              <p className="text-xl text-muted-foreground">
+                {loading ? 'Refreshing your dashboard...' : `You have ${activeJobs.length} active service requests.`}
+              </p>
             </div>
             
             <Tabs defaultValue="book" className="w-full">
@@ -59,11 +62,16 @@ export default function CustomerDashboard() {
               
               <TabsContent value="history">
                 <div className="grid gap-8">
-                  {loading && <div className="text-center py-24"><Loader2 className="h-12 w-12 animate-spin mx-auto text-primary opacity-50" /></div>}
+                  {loading && (
+                    <div className="flex flex-col items-center justify-center py-24 gap-4">
+                      <Loader2 className="h-12 w-12 animate-spin text-primary opacity-20" />
+                      <p className="text-muted-foreground font-medium">Syncing with our service network...</p>
+                    </div>
+                  )}
                   {!loading && completedJobs.length === 0 && (
-                    <Card className="border-dashed border-2 py-32 text-center rounded-3xl bg-white/50">
-                      <div className="bg-muted w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <Clock className="h-10 w-10 text-muted-foreground" />
+                    <Card className="border-dashed border-2 py-32 text-center rounded-3xl bg-white/50 border-muted">
+                      <div className="bg-muted/50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <Clock className="h-10 w-10 text-muted-foreground/50" />
                       </div>
                       <h3 className="text-2xl font-bold mb-2">No completed services</h3>
                       <p className="text-muted-foreground">Your project history will appear here once jobs are finished.</p>
@@ -72,9 +80,9 @@ export default function CustomerDashboard() {
                   {completedJobs.map(job => (
                     <Card key={job.id} className="overflow-hidden border-none shadow-xl hover:shadow-2xl transition-all duration-300 rounded-3xl group bg-white">
                       <div className="flex flex-col md:flex-row">
-                        <div className="relative w-full md:w-64 h-64 md:h-auto">
+                        <div className="relative w-full md:w-64 h-64 md:h-auto overflow-hidden">
                           <Image 
-                            src={job.afterPhotos[0] || job.beforePhotos[0] || 'https://picsum.photos/seed/placeholder/800/600'} 
+                            src={job.afterPhotos?.[0] || job.beforePhotos?.[0] || 'https://picsum.photos/seed/placeholder/800/600'} 
                             alt={job.serviceType} 
                             fill 
                             className="object-cover transition-transform group-hover:scale-110" 
@@ -125,11 +133,14 @@ export default function CustomerDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-8 pt-0 space-y-6">
-                {loading && <Loader2 className="h-8 w-8 animate-spin mx-auto opacity-30" />}
-                {!loading && activeJobs.length === 0 ? (
+                {loading ? (
+                  <div className="flex justify-center py-10">
+                    <Loader2 className="h-8 w-8 animate-spin opacity-30" />
+                  </div>
+                ) : activeJobs.length === 0 ? (
                   <div className="p-8 bg-white/10 rounded-3xl text-center border border-white/10">
                     <p className="font-bold opacity-80">Ready to transform your home?</p>
-                    <p className="text-sm opacity-60 mt-2">Schedule your first elite service today.</p>
+                    <p className="text-sm opacity-60 mt-2 leading-relaxed">Schedule your first elite service today and watch the progress here.</p>
                   </div>
                 ) : (
                   activeJobs.map(job => (
@@ -146,15 +157,15 @@ export default function CustomerDashboard() {
                       {job.providerName && (
                         <div className="pt-4 border-t border-white/10 flex items-center justify-between">
                           <div className="flex items-center gap-3">
-                             <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center font-black text-xs">
-                               {job.providerName.split(' ')[0][0]}
+                             <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center font-black text-xs uppercase">
+                               {job.providerName[0]}
                              </div>
                              <div className="text-xs">
                                <p className="opacity-60 uppercase font-bold text-[8px] tracking-widest">Provider Assigned</p>
                                <p className="font-bold">{job.providerName}</p>
                              </div>
                           </div>
-                          <Badge className="bg-secondary/80 text-white border-none">On Route</Badge>
+                          <Badge className="bg-secondary/80 text-white border-none text-[10px] font-bold">ON ROUTE</Badge>
                         </div>
                       )}
                     </div>
