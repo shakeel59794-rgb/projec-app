@@ -1,0 +1,58 @@
+
+{
+  "entities": {
+    "Job": {
+      "title": "Job",
+      "description": "A service request posted by a customer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["Standard Mow & Edge", "Gutter Cleaning (Single Story)", "Driveway Pressure Wash", "Other"] },
+        "description": { "type": "string" },
+        "detailedSpecification": { "type": "string" },
+        "address": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "En Route", "In Progress", "Completed", "Cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "scheduledFor": { "type": "string", "format": "date-time" },
+        "price": { "type": "number" },
+        "commission": { "type": "number" },
+        "providerId": { "type": "string" },
+        "providerName": { "type": "string" },
+        "beforePhotos": { "type": "array", "items": { "type": "string" } },
+        "afterPhotos": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["customerId", "serviceType", "address", "status", "price"]
+    },
+    "ProviderApplication": {
+      "title": "ProviderApplication",
+      "description": "An application from a business to become a service provider.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "businessName": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "description": { "type": "string" },
+        "documents": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessName", "ownerName", "email", "status"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com", "password"]
+  },
+  "firestore": {
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/Job" },
+      "description": "Collection of all service requests."
+    },
+    "/applications/{appId}": {
+      "schema": { "$ref": "#/entities/ProviderApplication" },
+      "description": "Collection of service provider applications."
+    }
+  }
+}
