@@ -25,7 +25,7 @@ export default function CustomerDashboard() {
     );
   }, [db, user]);
 
-  const { data: jobs, loading } = useCollection<Job>(customerJobsQuery);
+  const { data: jobs } = useCollection<Job>(customerJobsQuery);
 
   const activeJobs = (jobs || []).filter(j => j.status !== 'Completed' && j.status !== 'Cancelled');
   const completedJobs = (jobs || []).filter(j => j.status === 'Completed');
@@ -42,7 +42,7 @@ export default function CustomerDashboard() {
               </div>
               <h1 className="text-5xl font-black mb-4 tracking-tight">Welcome back{user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}!</h1>
               <p className="text-xl text-muted-foreground">
-                {loading ? 'Refreshing your dashboard...' : `You have ${activeJobs.length} active service requests.`}
+                You have {activeJobs.length} active service requests.
               </p>
             </div>
             
@@ -62,13 +62,7 @@ export default function CustomerDashboard() {
               
               <TabsContent value="history">
                 <div className="grid gap-8">
-                  {loading && (
-                    <div className="flex flex-col items-center justify-center py-24 gap-4">
-                      <Loader2 className="h-12 w-12 animate-spin text-primary opacity-20" />
-                      <p className="text-muted-foreground font-medium">Syncing with our service network...</p>
-                    </div>
-                  )}
-                  {!loading && completedJobs.length === 0 && (
+                  {completedJobs.length === 0 ? (
                     <Card className="border-dashed border-2 py-32 text-center rounded-3xl bg-white/50 border-muted">
                       <div className="bg-muted/50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
                         <Clock className="h-10 w-10 text-muted-foreground/50" />
@@ -76,48 +70,49 @@ export default function CustomerDashboard() {
                       <h3 className="text-2xl font-bold mb-2">No completed services</h3>
                       <p className="text-muted-foreground">Your project history will appear here once jobs are finished.</p>
                     </Card>
-                  )}
-                  {completedJobs.map(job => (
-                    <Card key={job.id} className="overflow-hidden border-none shadow-xl hover:shadow-2xl transition-all duration-300 rounded-3xl group bg-white">
-                      <div className="flex flex-col md:flex-row">
-                        <div className="relative w-full md:w-64 h-64 md:h-auto overflow-hidden">
-                          <Image 
-                            src={job.afterPhotos?.[0] || job.beforePhotos?.[0] || 'https://picsum.photos/seed/placeholder/800/600'} 
-                            alt={job.serviceType} 
-                            fill 
-                            className="object-cover transition-transform group-hover:scale-110" 
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                          <div className="absolute bottom-4 left-4">
-                            <Badge className="bg-white/20 backdrop-blur-md text-white border-white/30 px-3 py-1 font-bold">Verified Result</Badge>
+                  ) : (
+                    completedJobs.map(job => (
+                      <Card key={job.id} className="overflow-hidden border-none shadow-xl hover:shadow-2xl transition-all duration-300 rounded-3xl group bg-white">
+                        <div className="flex flex-col md:flex-row">
+                          <div className="relative w-full md:w-64 h-64 md:h-auto overflow-hidden">
+                            <Image 
+                              src={job.afterPhotos?.[0] || job.beforePhotos?.[0] || 'https://picsum.photos/seed/placeholder/800/600'} 
+                              alt={job.serviceType} 
+                              fill 
+                              className="object-cover transition-transform group-hover:scale-110" 
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                            <div className="absolute bottom-4 left-4">
+                              <Badge className="bg-white/20 backdrop-blur-md text-white border-white/30 px-3 py-1 font-bold">Verified Result</Badge>
+                            </div>
                           </div>
-                        </div>
-                        <div className="flex-1 p-8">
-                          <div className="flex justify-between items-start mb-6">
-                            <div>
-                              <div className="flex items-center gap-2 mb-2">
-                                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                                <span className="text-sm font-bold text-amber-600">5.0 Star Service</span>
+                          <div className="flex-1 p-8">
+                            <div className="flex justify-between items-start mb-6">
+                              <div>
+                                <div className="flex items-center gap-2 mb-2">
+                                  <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                                  <span className="text-sm font-bold text-amber-600">5.0 Star Service</span>
+                                </div>
+                                <h3 className="text-3xl font-bold tracking-tight">{job.serviceType}</h3>
                               </div>
-                              <h3 className="text-3xl font-bold tracking-tight">{job.serviceType}</h3>
+                              <div className="text-right">
+                                <span className="font-black text-3xl text-primary">${job.price}</span>
+                                <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mt-1">Paid in Full</div>
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <span className="font-black text-3xl text-primary">${job.price}</span>
-                              <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mt-1">Paid in Full</div>
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-2 gap-4 text-muted-foreground font-medium border-t pt-6">
-                            <div className="flex items-center gap-2">
-                              <Calendar className="h-5 w-5 text-primary/60" /> {new Date(job.scheduledFor).toLocaleDateString()}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <MapPin className="h-5 w-5 text-primary/60" /> {job.address.split(',')[0]}
+                            <div className="grid grid-cols-2 gap-4 text-muted-foreground font-medium border-t pt-6">
+                              <div className="flex items-center gap-2">
+                                <Calendar className="h-5 w-5 text-primary/60" /> {new Date(job.scheduledFor).toLocaleDateString()}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <MapPin className="h-5 w-5 text-primary/60" /> {job.address.split(',')[0]}
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    </Card>
-                  ))}
+                      </Card>
+                    ))
+                  )}
                 </div>
               </TabsContent>
             </Tabs>
@@ -133,11 +128,7 @@ export default function CustomerDashboard() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="p-8 pt-0 space-y-6">
-                {loading ? (
-                  <div className="flex justify-center py-10">
-                    <Loader2 className="h-8 w-8 animate-spin opacity-30" />
-                  </div>
-                ) : activeJobs.length === 0 ? (
+                {activeJobs.length === 0 ? (
                   <div className="p-8 bg-white/10 rounded-3xl text-center border border-white/10">
                     <p className="font-bold opacity-80">Ready to transform your home?</p>
                     <p className="text-sm opacity-60 mt-2 leading-relaxed">Schedule your first elite service today and watch the progress here.</p>
