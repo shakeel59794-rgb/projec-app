@@ -1,0 +1,34 @@
+{
+  "placeholderImages": [
+    {
+      "id": "lawn-mowing-1",
+      "description": "Professional lawn mowing service in progress",
+      "imageUrl": "https://picsum.photos/seed/lawn1/800/600",
+      "imageHint": "lawn mowing"
+    },
+    {
+      "id": "pressure-washing-1",
+      "description": "High pressure driveway cleaning",
+      "imageUrl": "https://picsum.photos/seed/wash1/800/600",
+      "imageHint": "pressure washing"
+    },
+    {
+      "id": "gutter-cleaning-1",
+      "description": "Cleaning roof gutters on a single story house",
+      "imageUrl": "https://picsum.photos/seed/gutter1/800/600",
+      "imageHint": "gutter cleaning"
+    },
+    {
+      "id": "provider-profile-1",
+      "description": "Professional service provider portrait",
+      "imageUrl": "https://picsum.photos/seed/person1/400/400",
+      "imageHint": "professional portrait"
+    },
+    {
+      "id": "hero-lawn",
+      "description": "Beautifully maintained green lawn",
+      "imageUrl": "https://picsum.photos/seed/hero1/1200/600",
+      "imageHint": "green lawn"
+    }
+  ]
+}
