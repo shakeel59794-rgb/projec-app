@@ -1,22 +1,40 @@
+"use client";
+
+import React, { useMemo } from 'react';
 import { BookingWizard } from '@/components/customer/BookingWizard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { MOCK_JOBS } from '@/lib/mock-data';
-import { Calendar, Clock, MapPin, Plus } from 'lucide-react';
+import { Calendar, Clock, MapPin, Plus, Loader2 } from 'lucide-react';
 import Image from 'next/image';
+import { useCollection, useFirestore, useUser } from '@/firebase';
+import { collection, query, where, orderBy } from 'firebase/firestore';
+import { Job } from '@/types';
 
 export default function CustomerDashboard() {
-  const activeJobs = MOCK_JOBS.filter(j => j.status !== 'Completed');
-  const completedJobs = MOCK_JOBS.filter(j => j.status === 'Completed');
+  const { user } = useUser();
+  const db = useFirestore();
+
+  const customerJobsQuery = useMemo(() => {
+    if (!db || !user) return null;
+    return query(
+      collection(db, 'jobs'),
+      where('customerId', '==', user.uid),
+      orderBy('createdAt', 'desc')
+    );
+  }, [db, user]);
+
+  const { data: jobs, loading } = useCollection<Job>(customerJobsQuery);
+
+  const activeJobs = useMemo(() => (jobs || []).filter(j => j.status !== 'Completed' && j.status !== 'Cancelled'), [jobs]);
+  const completedJobs = useMemo(() => (jobs || []).filter(j => j.status === 'Completed'), [jobs]);
 
   return (
     <div className="container mx-auto px-4 py-12">
       <div className="grid lg:grid-cols-3 gap-12">
-        {/* Left Column: Wizard */}
         <div className="lg:col-span-2 space-y-8">
           <div>
-            <h1 className="font-headline text-4xl font-bold mb-2">Welcome Back, James!</h1>
+            <h1 className="font-headline text-4xl font-bold mb-2">Welcome Back{user?.displayName ? `, ${user.displayName}` : ''}!</h1>
             <p className="text-muted-foreground">Manage your properties and service requests.</p>
           </div>
           
@@ -26,7 +44,7 @@ export default function CustomerDashboard() {
                 <Plus className="h-4 w-4" /> New Booking
               </TabsTrigger>
               <TabsTrigger value="history" className="text-md font-semibold gap-2">
-                <Clock className="h-4 w-4" /> Service History
+                <Clock className="h-4 w-4" /> Service History ({completedJobs.length})
               </TabsTrigger>
             </TabsList>
             
@@ -36,11 +54,22 @@ export default function CustomerDashboard() {
             
             <TabsContent value="history">
               <div className="grid gap-6">
+                {loading && <div className="text-center py-10"><Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" /></div>}
+                {!loading && completedJobs.length === 0 && (
+                  <Card className="border-dashed py-20 text-center">
+                    <p className="text-muted-foreground">No completed services yet.</p>
+                  </Card>
+                )}
                 {completedJobs.map(job => (
                   <Card key={job.id} className="overflow-hidden border-none shadow-sm hover:shadow-md transition-shadow">
                     <div className="flex flex-col md:flex-row">
                       <div className="relative w-full md:w-48 h-48 md:h-auto">
-                        <Image src={job.afterPhotos[0] || job.beforePhotos[0]} alt={job.serviceType} fill className="object-cover" />
+                        <Image 
+                          src={job.afterPhotos[0] || job.beforePhotos[0] || 'https://picsum.photos/seed/placeholder/400/300'} 
+                          alt={job.serviceType} 
+                          fill 
+                          className="object-cover" 
+                        />
                       </div>
                       <div className="flex-1 p-6">
                         <div className="flex justify-between items-start mb-4">
@@ -67,14 +96,14 @@ export default function CustomerDashboard() {
           </Tabs>
         </div>
 
-        {/* Right Column: Status Summary */}
         <div className="space-y-8">
           <Card className="border-none shadow-lg bg-primary text-white">
             <CardHeader>
               <CardTitle className="font-headline font-bold">Active Jobs</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {activeJobs.length === 0 ? (
+              {loading && <Loader2 className="h-6 w-6 animate-spin mx-auto opacity-50" />}
+              {!loading && activeJobs.length === 0 ? (
                 <p className="opacity-70">No active services. Schedule one now!</p>
               ) : (
                 activeJobs.map(job => (

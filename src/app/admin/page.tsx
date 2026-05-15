@@ -1,33 +1,40 @@
 "use client";
 
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import React, { useState, useMemo } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { MOCK_APPLICATIONS, MOCK_JOBS } from '@/lib/mock-data';
 import { summarizeProviderApplication } from '@/ai/flows/admin-provider-application-summarizer';
 import { ShieldCheck, Users, BarChart3, AlertCircle, FileText, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useCollection, useFirestore } from '@/firebase';
+import { collection, doc, updateDoc, query, orderBy } from 'firebase/firestore';
+import { Job, ProviderApplication } from '@/types';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function AdminDashboard() {
-  const [apps, setApps] = useState(MOCK_APPLICATIONS);
+  const db = useFirestore();
+  const { toast } = useToast();
   const [analyzing, setAnalyzing] = useState<string | null>(null);
   const [appSummaries, setAppSummaries] = useState<Record<string, { summary: string; keyDetails: string[] }>>({});
-  const { toast } = useToast();
 
-  const handleSummarize = async (appId: string) => {
-    const app = apps.find(a => a.id === appId);
-    if (!app) return;
-    
-    setAnalyzing(appId);
+  const appsQuery = useMemo(() => db ? query(collection(db, 'applications'), orderBy('createdAt', 'desc')) : null, [db]);
+  const { data: applications, loading: appsLoading } = useCollection<ProviderApplication>(appsQuery);
+
+  const jobsQuery = useMemo(() => db ? query(collection(db, 'jobs'), orderBy('createdAt', 'desc')) : null, [db]);
+  const { data: jobs, loading: jobsLoading } = useCollection<Job>(jobsQuery);
+
+  const handleSummarize = async (app: ProviderApplication) => {
+    setAnalyzing(app.id);
     try {
       const result = await summarizeProviderApplication({
         applicationDescription: app.description,
         documents: app.documents
       });
-      setAppSummaries(prev => ({ ...prev, [appId]: result }));
+      setAppSummaries(prev => ({ ...prev, [app.id]: result }));
     } catch (error) {
       toast({
         title: "AI Analysis Failed",
@@ -39,17 +46,27 @@ export default function AdminDashboard() {
     }
   };
 
-  const approveApp = (id: string) => {
-    setApps(prev => prev.map(a => a.id === id ? {...a, status: 'Approved'} : a));
-    toast({ title: "Provider Approved", description: "They now have access to the job feed." });
+  const updateAppStatus = (id: string, status: 'Approved' | 'Rejected') => {
+    if (!db) return;
+    const appRef = doc(db, 'applications', id);
+    updateDoc(appRef, { status })
+      .catch(async (error) => {
+        const permissionError = new FirestorePermissionError({
+          path: appRef.path,
+          operation: 'update',
+          requestResourceData: { status }
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
+
+    toast({ 
+      title: status === 'Approved' ? "Provider Approved" : "Application Rejected", 
+      description: status === 'Approved' ? "They now have access to the job feed." : "Notification sent to the provider." 
+    });
   };
 
-  const rejectApp = (id: string) => {
-    setApps(prev => prev.map(a => a.id === id ? {...a, status: 'Rejected'} : a));
-    toast({ title: "Application Rejected", description: "Notification sent to the provider." });
-  };
-
-  const totalRevenue = MOCK_JOBS.reduce((acc, job) => acc + job.commission, 0);
+  const totalRevenue = useMemo(() => (jobs || []).reduce((acc, job) => acc + (job.status === 'Completed' ? job.commission : 0), 0), [jobs]);
+  const completedJobsCount = useMemo(() => (jobs || []).filter(j => j.status === 'Completed').length, [jobs]);
 
   return (
     <div className="container mx-auto px-4 py-12">
@@ -78,13 +95,13 @@ export default function AdminDashboard() {
         <Card className="border-none shadow-sm">
            <CardContent className="p-6">
               <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1">Completed Jobs</div>
-              <div className="text-3xl font-headline font-bold">156</div>
+              <div className="text-3xl font-headline font-bold">{completedJobsCount}</div>
            </CardContent>
         </Card>
         <Card className="border-none shadow-sm">
            <CardContent className="p-6">
               <div className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1">Active Providers</div>
-              <div className="text-3xl font-headline font-bold">42</div>
+              <div className="text-3xl font-headline font-bold">--</div>
            </CardContent>
         </Card>
         <Card className="border-none shadow-sm">
@@ -107,7 +124,13 @@ export default function AdminDashboard() {
 
         <TabsContent value="approvals">
           <div className="grid gap-6">
-            {apps.map(app => (
+            {appsLoading && <div className="text-center py-20"><Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" /></div>}
+            {!appsLoading && applications?.length === 0 && (
+              <Card className="border-dashed py-20 text-center">
+                <p className="text-muted-foreground">No provider applications found.</p>
+              </Card>
+            )}
+            {applications?.map(app => (
               <Card key={app.id} className="border-none shadow-md overflow-hidden">
                 <div className="p-6 md:p-8">
                   <div className="flex flex-col md:flex-row justify-between gap-6">
@@ -147,7 +170,7 @@ export default function AdminDashboard() {
                     <div className="flex flex-col gap-3 md:w-56">
                       <Button 
                         variant="outline" 
-                        onClick={() => handleSummarize(app.id)}
+                        onClick={() => handleSummarize(app)}
                         disabled={analyzing === app.id}
                         className="h-12 font-bold gap-2"
                       >
@@ -155,14 +178,14 @@ export default function AdminDashboard() {
                         AI Summarize Docs
                       </Button>
                       <Button 
-                        onClick={() => approveApp(app.id)} 
+                        onClick={() => updateAppStatus(app.id, 'Approved')} 
                         className="h-12 font-bold bg-primary hover:bg-primary/90 text-white gap-2"
                         disabled={app.status !== 'Pending'}
                       >
                         <CheckCircle2 className="h-4 w-4" /> Approve
                       </Button>
                       <Button 
-                        onClick={() => rejectApp(app.id)} 
+                        onClick={() => updateAppStatus(app.id, 'Rejected')} 
                         variant="destructive" 
                         className="h-12 font-bold gap-2"
                         disabled={app.status !== 'Pending'}
@@ -191,7 +214,9 @@ export default function AdminDashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {MOCK_JOBS.map((job) => (
+                {jobsLoading && <TableRow><TableCell colSpan={6} className="text-center py-10">Loading jobs...</TableCell></TableRow>}
+                {!jobsLoading && jobs?.length === 0 && <TableRow><TableCell colSpan={6} className="text-center py-10">No jobs found.</TableCell></TableRow>}
+                {jobs?.map((job) => (
                   <TableRow key={job.id}>
                     <TableCell className="font-medium">{job.serviceType}</TableCell>
                     <TableCell>{job.customerName}</TableCell>

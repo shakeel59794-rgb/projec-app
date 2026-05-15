@@ -5,18 +5,26 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Leaf, MapPin, Calendar, Camera, Sparkles, CheckCircle2, ArrowRight, ArrowLeft, Loader2 } from 'lucide-react';
 import { enhanceJobDetails } from '@/ai/flows/customer-job-detail-enhancer';
 import { useToast } from '@/hooks/use-toast';
 import { ServiceType } from '@/types';
+import { useFirestore, useUser } from '@/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { useRouter } from 'next/navigation';
 
 export function BookingWizard() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
+  const { user } = useUser();
+  const db = useFirestore();
   const { toast } = useToast();
+  const router = useRouter();
   
   const [formData, setFormData] = useState({
     serviceType: '' as ServiceType | '',
@@ -52,6 +60,46 @@ export function BookingWizard() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async () => {
+    if (!db || !user) {
+      toast({ title: "Auth required", description: "Please sign in to post a lead.", variant: "destructive" });
+      return;
+    }
+
+    setLoading(true);
+    const jobData = {
+      customerId: user.uid,
+      customerName: user.displayName || 'James Wilson',
+      serviceType: formData.serviceType,
+      description: formData.description,
+      detailedSpecification: formData.detailedSpec,
+      address: formData.address,
+      status: 'Pending',
+      createdAt: new Date().toISOString(),
+      scheduledFor: new Date(formData.scheduledDate).toISOString(),
+      price: 65, // Base price for MVP
+      commission: 13,
+      beforePhotos: ['https://picsum.photos/seed/job-new/400/300'],
+      afterPhotos: []
+    };
+
+    addDoc(collection(db, 'jobs'), jobData)
+      .then(() => {
+        toast({ title: "Success!", description: "Your job lead has been posted." });
+        setStep(1);
+        setFormData({ serviceType: '', address: '', description: '', detailedSpec: '', scheduledDate: '' });
+      })
+      .catch(async (error) => {
+        const permissionError = new FirestorePermissionError({
+          path: 'jobs',
+          operation: 'create',
+          requestResourceData: jobData
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      })
+      .finally(() => setLoading(false));
   };
 
   const totalSteps = 4;
@@ -212,7 +260,13 @@ export function BookingWizard() {
             Continue <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
         ) : (
-          <Button size="lg" className="rounded-full px-8 font-bold bg-primary hover:bg-primary/90">
+          <Button 
+            size="lg" 
+            className="rounded-full px-8 font-bold bg-primary hover:bg-primary/90"
+            onClick={handleSubmit}
+            disabled={loading}
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
             Confirm & Post Lead
           </Button>
         )}
