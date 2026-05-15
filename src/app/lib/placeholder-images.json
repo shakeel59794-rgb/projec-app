@@ -29,6 +29,12 @@
       "description": "Beautifully maintained green lawn",
       "imageUrl": "https://picsum.photos/seed/hero1/1200/600",
       "imageHint": "green lawn"
+    },
+    {
+      "id": "dashboard-luxe",
+      "description": "Sophisticated analytics dashboard",
+      "imageUrl": "https://picsum.photos/seed/analytics/1000/1000",
+      "imageHint": "analytics dashboard"
     }
   ]
 }

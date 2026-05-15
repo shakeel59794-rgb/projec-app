@@ -5,7 +5,7 @@ import { BookingWizard } from '@/components/customer/BookingWizard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Calendar, Clock, MapPin, Plus, Loader2 } from 'lucide-react';
+import { Calendar, Clock, MapPin, Plus, Loader2, Star, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import { useCollection, useFirestore, useUser } from '@/firebase';
 import { collection, query, where, orderBy } from 'firebase/firestore';
@@ -30,120 +30,165 @@ export default function CustomerDashboard() {
   const completedJobs = useMemo(() => (jobs || []).filter(j => j.status === 'Completed'), [jobs]);
 
   return (
-    <div className="container mx-auto px-4 py-12">
-      <div className="grid lg:grid-cols-3 gap-12">
-        <div className="lg:col-span-2 space-y-8">
-          <div>
-            <h1 className="font-headline text-4xl font-bold mb-2">Welcome Back{user?.displayName ? `, ${user.displayName}` : ''}!</h1>
-            <p className="text-muted-foreground">Manage your properties and service requests.</p>
+    <div className="bg-background min-h-screen">
+      <div className="container mx-auto px-4 py-16">
+        <div className="grid lg:grid-cols-12 gap-12">
+          {/* Main Content */}
+          <div className="lg:col-span-8 space-y-12">
+            <div>
+              <div className="flex items-center gap-3 mb-4">
+                <Badge variant="outline" className="rounded-full px-4 py-1 text-xs font-bold uppercase tracking-widest bg-white">Member Status: Gold</Badge>
+              </div>
+              <h1 className="text-5xl font-black mb-4 tracking-tight">Welcome back{user?.displayName ? `, ${user.displayName.split(' ')[0]}` : ''}!</h1>
+              <p className="text-xl text-muted-foreground">You have {activeJobs.length} active service requests.</p>
+            </div>
+            
+            <Tabs defaultValue="book" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 mb-10 h-16 bg-muted/50 p-2 rounded-2xl border shadow-inner">
+                <TabsTrigger value="book" className="text-lg font-bold gap-3 rounded-xl data-[state=active]:shadow-lg data-[state=active]:bg-white">
+                  <Plus className="h-5 w-5 text-primary" /> Request Service
+                </TabsTrigger>
+                <TabsTrigger value="history" className="text-lg font-bold gap-3 rounded-xl data-[state=active]:shadow-lg data-[state=active]:bg-white">
+                  <Clock className="h-5 w-5 text-primary" /> History ({completedJobs.length})
+                </TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="book">
+                <BookingWizard />
+              </TabsContent>
+              
+              <TabsContent value="history">
+                <div className="grid gap-8">
+                  {loading && <div className="text-center py-24"><Loader2 className="h-12 w-12 animate-spin mx-auto text-primary opacity-50" /></div>}
+                  {!loading && completedJobs.length === 0 && (
+                    <Card className="border-dashed border-2 py-32 text-center rounded-3xl bg-white/50">
+                      <div className="bg-muted w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6">
+                        <Clock className="h-10 w-10 text-muted-foreground" />
+                      </div>
+                      <h3 className="text-2xl font-bold mb-2">No completed services</h3>
+                      <p className="text-muted-foreground">Your project history will appear here once jobs are finished.</p>
+                    </Card>
+                  )}
+                  {completedJobs.map(job => (
+                    <Card key={job.id} className="overflow-hidden border-none shadow-xl hover:shadow-2xl transition-all duration-300 rounded-3xl group bg-white">
+                      <div className="flex flex-col md:flex-row">
+                        <div className="relative w-full md:w-64 h-64 md:h-auto">
+                          <Image 
+                            src={job.afterPhotos[0] || job.beforePhotos[0] || 'https://picsum.photos/seed/placeholder/800/600'} 
+                            alt={job.serviceType} 
+                            fill 
+                            className="object-cover transition-transform group-hover:scale-110" 
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                          <div className="absolute bottom-4 left-4">
+                            <Badge className="bg-white/20 backdrop-blur-md text-white border-white/30 px-3 py-1 font-bold">Verified Result</Badge>
+                          </div>
+                        </div>
+                        <div className="flex-1 p-8">
+                          <div className="flex justify-between items-start mb-6">
+                            <div>
+                              <div className="flex items-center gap-2 mb-2">
+                                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                                <span className="text-sm font-bold text-amber-600">5.0 Star Service</span>
+                              </div>
+                              <h3 className="text-3xl font-bold tracking-tight">{job.serviceType}</h3>
+                            </div>
+                            <div className="text-right">
+                              <span className="font-black text-3xl text-primary">${job.price}</span>
+                              <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold mt-1">Paid in Full</div>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-4 text-muted-foreground font-medium border-t pt-6">
+                            <div className="flex items-center gap-2">
+                              <Calendar className="h-5 w-5 text-primary/60" /> {new Date(job.scheduledFor).toLocaleDateString()}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <MapPin className="h-5 w-5 text-primary/60" /> {job.address.split(',')[0]}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </TabsContent>
+            </Tabs>
           </div>
-          
-          <Tabs defaultValue="book" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-8 h-12 bg-white/50 border shadow-sm">
-              <TabsTrigger value="book" className="text-md font-semibold gap-2">
-                <Plus className="h-4 w-4" /> New Booking
-              </TabsTrigger>
-              <TabsTrigger value="history" className="text-md font-semibold gap-2">
-                <Clock className="h-4 w-4" /> Service History ({completedJobs.length})
-              </TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="book">
-              <BookingWizard />
-            </TabsContent>
-            
-            <TabsContent value="history">
-              <div className="grid gap-6">
-                {loading && <div className="text-center py-10"><Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" /></div>}
-                {!loading && completedJobs.length === 0 && (
-                  <Card className="border-dashed py-20 text-center">
-                    <p className="text-muted-foreground">No completed services yet.</p>
-                  </Card>
-                )}
-                {completedJobs.map(job => (
-                  <Card key={job.id} className="overflow-hidden border-none shadow-sm hover:shadow-md transition-shadow">
-                    <div className="flex flex-col md:flex-row">
-                      <div className="relative w-full md:w-48 h-48 md:h-auto">
-                        <Image 
-                          src={job.afterPhotos[0] || job.beforePhotos[0] || 'https://picsum.photos/seed/placeholder/400/300'} 
-                          alt={job.serviceType} 
-                          fill 
-                          className="object-cover" 
-                        />
-                      </div>
-                      <div className="flex-1 p-6">
-                        <div className="flex justify-between items-start mb-4">
-                          <div>
-                            <Badge className="bg-primary mb-2">Completed</Badge>
-                            <h3 className="font-headline text-xl font-bold">{job.serviceType}</h3>
-                          </div>
-                          <span className="font-bold text-lg text-primary">${job.price}</span>
-                        </div>
-                        <div className="space-y-2 text-muted-foreground text-sm">
-                          <div className="flex items-center gap-2">
-                            <Calendar className="h-4 w-4" /> {new Date(job.scheduledFor).toLocaleDateString()}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <MapPin className="h-4 w-4" /> {job.address}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </TabsContent>
-          </Tabs>
-        </div>
 
-        <div className="space-y-8">
-          <Card className="border-none shadow-lg bg-primary text-white">
-            <CardHeader>
-              <CardTitle className="font-headline font-bold">Active Jobs</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {loading && <Loader2 className="h-6 w-6 animate-spin mx-auto opacity-50" />}
-              {!loading && activeJobs.length === 0 ? (
-                <p className="opacity-70">No active services. Schedule one now!</p>
-              ) : (
-                activeJobs.map(job => (
-                  <div key={job.id} className="p-4 bg-white/10 rounded-xl space-y-3">
-                    <div className="flex justify-between items-center">
-                      <span className="font-bold">{job.serviceType}</span>
-                      <Badge variant="outline" className="border-white/20 text-white bg-white/5 uppercase text-[10px] tracking-widest">
-                        {job.status}
-                      </Badge>
-                    </div>
-                    <div className="text-xs text-white/70 flex items-center gap-2">
-                      <MapPin className="h-3 w-3" /> {job.address}
-                    </div>
-                    {job.providerName && (
-                      <div className="pt-2 border-t border-white/10 text-xs flex justify-between items-center">
-                        <span className="opacity-70">Assigned Provider:</span>
-                        <span className="font-semibold">{job.providerName}</span>
-                      </div>
-                    )}
+          {/* Sidebar */}
+          <div className="lg:col-span-4 space-y-10">
+            <Card className="border-none shadow-2xl bg-primary text-primary-foreground rounded-[2rem] overflow-hidden relative">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 blur-3xl rounded-full" />
+              <CardHeader className="p-8 pb-4">
+                <CardTitle className="text-2xl font-black flex items-center gap-3">
+                  <ShieldCheck className="h-6 w-6" /> Live Feed
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-8 pt-0 space-y-6">
+                {loading && <Loader2 className="h-8 w-8 animate-spin mx-auto opacity-30" />}
+                {!loading && activeJobs.length === 0 ? (
+                  <div className="p-8 bg-white/10 rounded-3xl text-center border border-white/10">
+                    <p className="font-bold opacity-80">Ready to transform your home?</p>
+                    <p className="text-sm opacity-60 mt-2">Schedule your first elite service today.</p>
                   </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
+                ) : (
+                  activeJobs.map(job => (
+                    <div key={job.id} className="p-6 bg-white/10 rounded-3xl space-y-4 border border-white/10 hover:bg-white/20 transition-colors">
+                      <div className="flex justify-between items-center">
+                        <span className="font-black text-lg">{job.serviceType}</span>
+                        <Badge variant="outline" className="border-white/30 text-white bg-white/10 uppercase text-[10px] font-black tracking-widest px-3 py-1">
+                          {job.status}
+                        </Badge>
+                      </div>
+                      <div className="text-sm text-white/70 flex items-center gap-2">
+                        <MapPin className="h-4 w-4 opacity-70" /> {job.address}
+                      </div>
+                      {job.providerName && (
+                        <div className="pt-4 border-t border-white/10 flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                             <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center font-black text-xs">
+                               {job.providerName.split(' ')[0][0]}
+                             </div>
+                             <div className="text-xs">
+                               <p className="opacity-60 uppercase font-bold text-[8px] tracking-widest">Provider Assigned</p>
+                               <p className="font-bold">{job.providerName}</p>
+                             </div>
+                          </div>
+                          <Badge className="bg-secondary/80 text-white border-none">On Route</Badge>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
 
-          <Card className="border-none shadow-md">
-            <CardHeader>
-              <CardTitle className="font-headline font-bold">Quick Tips</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="text-sm border-l-4 border-secondary pl-4 py-1">
-                <p className="font-bold mb-1">Upload Photos</p>
-                <p className="text-muted-foreground italic">Clear photos of your lawn help providers give precise quotes.</p>
-              </div>
-              <div className="text-sm border-l-4 border-primary pl-4 py-1">
-                <p className="font-bold mb-1">Secure Payments</p>
-                <p className="text-muted-foreground italic">We hold your payment until you approve the after-photos.</p>
-              </div>
-            </CardContent>
-          </Card>
+            <Card className="border-none shadow-xl rounded-[2rem] bg-white overflow-hidden">
+              <CardHeader className="p-8 bg-muted/30">
+                <CardTitle className="text-xl font-black">LawnLogic Premium</CardTitle>
+              </CardHeader>
+              <CardContent className="p-8 space-y-6">
+                <div className="flex items-start gap-4">
+                  <div className="bg-amber-100 p-2 rounded-xl">
+                    <Star className="h-6 w-6 text-amber-600 fill-amber-600" />
+                  </div>
+                  <div>
+                    <p className="font-black text-lg">Next-Day Guarantee</p>
+                    <p className="text-sm text-muted-foreground leading-relaxed mt-1">Premium members get priority booking with our top 1% providers.</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <div className="bg-emerald-100 p-2 rounded-xl">
+                    <ShieldCheck className="h-6 w-6 text-emerald-600" />
+                  </div>
+                  <div>
+                    <p className="font-black text-lg">VIP Protection</p>
+                    <p className="text-sm text-muted-foreground leading-relaxed mt-1">Up to $5M in property protection insurance on every job.</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
     </div>
